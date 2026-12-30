@@ -24,6 +24,21 @@ real credentials and keep the selectors unless the portal UI changes.
 The old `HUAWEI_SEL_EXPORT_BUTTON` (one shared export selector) is no longer
 used — the AP and SSID dashboards have different controls.
 
+## GOWA gateway credentials (operator action)
+
+`config/.env` also holds the GOWA gateway username/password used for HTTP Basic
+Auth on the WhatsApp notice. Leave both empty when notifications are off:
+
+```
+GOWA_AUTH_USERNAME=
+GOWA_AUTH_PASSWORD=
+```
+
+With `GOWA_ENABLED=true` (default) both are required — `ap-report-auto check` and
+`run` raise a configuration error otherwise. With `GOWA_ENABLED=false` they may
+be empty and no request is sent. Keep them out of `config/.env.example` values,
+logs, and commits; only empty placeholders belong in the example.
+
 ## What to place here
 
 Copy the three example workbooks into `config/templates/` and keep any name that

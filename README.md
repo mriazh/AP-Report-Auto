@@ -78,6 +78,23 @@ then confirm the setup:
 sudo -u mriazh /home/mriazh/Github-PC/AP-Report-Auto/.venv/bin/ap-report-auto check
 ```
 
+## GOWA WhatsApp credentials (operator action)
+
+Notifications go to a GOWA gateway over HTTP Basic Auth. Set the two values in
+your local `config/.env` (never commit it; the example has empty placeholders):
+
+```
+GOWA_AUTH_USERNAME=
+GOWA_AUTH_PASSWORD=
+```
+
+When `GOWA_ENABLED=true` (the default), both values are required: `ap-report-auto
+check` and `run` fail with a clear configuration error if either is missing or
+empty. When `GOWA_ENABLED=false`, they may be left empty and no GOWA request is
+sent. Fill in real credentials from the gateway's provisioning — never paste them
+into logs, chat, or commits. The portal sign-in credentials are unrelated to
+these.
+
 ## Schedule
 
 ```sh
