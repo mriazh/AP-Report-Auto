@@ -3,7 +3,9 @@
 The request convention is the public, non-secret part of the pattern already in
 use elsewhere in the office tooling: ``POST {base}/send/message`` with a JSON
 body of ``{"phone": ..., "message": ...}`` and an optional ``X-Device-Id``
-header. Gateway URL, device id and group JID all come from ``config/.env``.
+header. The gateway is reached with HTTP Basic Auth using ``GOWA_AUTH_USERNAME``
+and ``GOWA_AUTH_PASSWORD``; the URL, device id, group JID and credentials all
+come from ``config/.env``.
 
 Notification failures are logged and swallowed: a broken gateway must not turn a
 successful export into a failed run, and must not hide the real error.
@@ -64,6 +66,9 @@ class GowaNotifier(Notifier):
         if not self.settings.base_url or not self.settings.group_jid:
             logger.warning("notifications enabled but GOWA_BASE_URL/GOWA_GROUP_JID unset; skipping")
             return False
+        if not self.settings.auth_username or not self.settings.auth_password:
+            logger.warning("notifications enabled but GOWA_AUTH_USERNAME/GOWA_AUTH_PASSWORD unset; skipping")
+            return False
 
         url = f"{self.settings.base_url.rstrip('/')}{SEND_PATH}"
         payload = {"phone": self.settings.group_jid, "message": message}
@@ -74,7 +79,14 @@ class GowaNotifier(Notifier):
         try:
             client = self._client()
             verify = self.ca_bundle or self.tls_verify
-            response = client.post(url, json=payload, headers=headers, timeout=self.settings.timeout_seconds, verify=verify)
+            response = client.post(
+                url,
+                json=payload,
+                headers=headers,
+                auth=(self.settings.auth_username, self.settings.auth_password),
+                timeout=self.settings.timeout_seconds,
+                verify=verify,
+            )
         except Exception as exc:  # network/TLS/timeout
             # Never include the payload: it carries the group JID.
             logger.warning("notification failed (%s): %s", type(exc).__name__, exc)

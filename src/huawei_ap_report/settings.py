@@ -197,6 +197,8 @@ class NotifySettings:
     base_url: str
     device_id: str
     group_jid: str
+    auth_username: str
+    auth_password: str
     timeout_seconds: float
     tls_verify: bool
     tls_ca_bundle: str
@@ -242,6 +244,11 @@ class Settings:
             raise ConfigError(f"set {', '.join(missing)} in config/.env before running against the portal")
         if self.huawei.ssid_filename == self.huawei.ap_filename:
             raise ConfigError("AP_EXPORT_FILENAME and SSID_EXPORT_FILENAME must differ")
+        if self.notify.enabled and (not self.notify.auth_username or not self.notify.auth_password):
+            raise ConfigError(
+                "GOWA_AUTH_USERNAME and GOWA_AUTH_PASSWORD are required when GOWA_ENABLED is true; "
+                "set them in config/.env (or unset GOWA_ENABLED)"
+            )
 
 
 def load_settings(env_file: Path | str | None = None, *, environ: dict[str, str] | None = None) -> Settings:
@@ -287,6 +294,8 @@ def load_settings(env_file: Path | str | None = None, *, environ: dict[str, str]
         base_url=values.get("GOWA_BASE_URL", ""),
         device_id=values.get("GOWA_DEVICE_ID", ""),
         group_jid=values.get("GOWA_GROUP_JID", ""),
+        auth_username=values.get("GOWA_AUTH_USERNAME", ""),
+        auth_password=values.get("GOWA_AUTH_PASSWORD", ""),
         timeout_seconds=_float(values, "GOWA_TIMEOUT_SECONDS", 20.0, minimum=1),
         tls_verify=_bool(values, "GOWA_TLS_VERIFY", True),
         tls_ca_bundle=values.get("GOWA_TLS_CA_BUNDLE", values.get("TLS_CA_BUNDLE", "")),
@@ -350,6 +359,8 @@ _KNOWN_KEYS = frozenset(
         "GOWA_BASE_URL",
         "GOWA_DEVICE_ID",
         "GOWA_GROUP_JID",
+        "GOWA_AUTH_USERNAME",
+        "GOWA_AUTH_PASSWORD",
         "GOWA_TIMEOUT_SECONDS",
         "TLS_VERIFY",
         "TLS_CA_BUNDLE",

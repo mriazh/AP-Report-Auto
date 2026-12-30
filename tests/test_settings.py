@@ -101,6 +101,31 @@ def test_local_timezone_is_wib_and_rejects_unknown_names():
         local_timezone("Mars/Olympus")
 
 
+def test_gowa_auth_credentials_are_loaded(tmp_path):
+    settings = load_settings(_write(tmp_path, "GOWA_AUTH_USERNAME=operator\nGOWA_AUTH_PASSWORD=s3cret\n"))
+
+    assert settings.notify.auth_username == "operator"
+    assert settings.notify.auth_password == "s3cret"
+
+
+def test_gowa_auth_defaults_to_empty(tmp_path):
+    settings = load_settings(_write(tmp_path))
+
+    assert settings.notify.auth_username == ""
+    assert settings.notify.auth_password == ""
+
+
+def test_verify_configured_requires_both_credentials_when_enabled(tmp_path):
+    with pytest.raises(ConfigError, match="GOWA_AUTH_USERNAME"):
+        load_settings(_write(tmp_path, "GOWA_AUTH_PASSWORD=s3cret\n")).verify_configured()
+    with pytest.raises(ConfigError, match="GOWA_AUTH_PASSWORD"):
+        load_settings(_write(tmp_path, "GOWA_AUTH_USERNAME=operator\n")).verify_configured()
+
+
+def test_verify_configured_allows_missing_credentials_when_disabled(tmp_path):
+    load_settings(_write(tmp_path, "GOWA_ENABLED=false\n")).verify_configured()
+
+
 def test_verify_configured_rejects_placeholders(tmp_path):
     settings = load_settings(_write(tmp_path, "HUAWEI_USERNAME=CHANGE_ME\n"))
 
@@ -116,7 +141,7 @@ def test_verify_configured_rejects_identical_export_names(tmp_path):
 
 
 def test_verify_configured_accepts_a_complete_file(tmp_path):
-    load_settings(_write(tmp_path)).verify_configured()
+    load_settings(_write(tmp_path, "GOWA_AUTH_USERNAME=user\nGOWA_AUTH_PASSWORD=pass\n")).verify_configured()
 
 
 def test_env_file_ignores_comments_and_export_prefix(tmp_path):

@@ -24,8 +24,8 @@ class FakeSession:
         self.raises = raises
         self.calls: list[dict] = []
 
-    def post(self, url, json=None, headers=None, timeout=None, verify=True):
-        self.calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout, "verify": verify})
+    def post(self, url, json=None, headers=None, timeout=None, verify=True, auth=None):
+        self.calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout, "verify": verify, "auth": auth})
         if self.raises is not None:
             raise self.raises
         return self.response
@@ -37,6 +37,8 @@ def _settings(**overrides) -> NotifySettings:
         base_url="https://gateway.example",
         device_id="device-1",
         group_jid="120363000@g.us",
+        auth_username="user",
+        auth_password="pass",
         timeout_seconds=15,
         tls_verify=True,
         tls_ca_bundle="",
@@ -84,6 +86,27 @@ def test_http_error_is_reported_not_raised():
     session = FakeSession(response=FakeResponse(status_code=500))
 
     assert GowaNotifier(_settings(), session=session).send("x") is False
+
+
+def test_request_uses_http_basic_auth():
+    session = FakeSession()
+
+    assert GowaNotifier(_settings(), session=session).send("hello") is True
+
+    call = session.calls[0]
+    assert call["auth"] == ("user", "pass")
+    # The username never appears in the URL or the other headers.
+    assert "user" not in call["url"]
+    assert "user" not in str(call["headers"])
+
+
+def test_incomplete_credentials_are_rejected_without_a_request():
+    session = FakeSession()
+
+    assert GowaNotifier(_settings(auth_username=""), session=session).send("x") is False
+    assert GowaNotifier(_settings(auth_password=""), session=session).send("x") is False
+    assert GowaNotifier(_settings(auth_username="", auth_password=""), session=session).send("x") is False
+    assert session.calls == []
 
 
 def test_disabled_notifier_does_not_call_the_gateway():
@@ -148,6 +171,34 @@ def test_failures_never_leak_the_group_jid():
     assert "120363000@g.us" not in logged
     assert "secret message body" not in logged
     assert "boom" in logged
+
+
+def test_credentials_never_leak_into_logs():
+    """A rejected request must not log the username or password."""
+
+    import logging
+
+    records: list[logging.LogRecord] = []
+
+    class Capture(logging.Handler):
+        def emit(self, record):
+            records.append(record)
+
+    logger = logging.getLogger("huawei_ap_report.notifier")
+    handler = Capture()
+    logger.addHandler(handler)
+    previous = logger.level
+    logger.setLevel(logging.DEBUG)
+    try:
+        GowaNotifier(_settings(auth_username="admin", auth_password="hunter2"), session=FakeSession(response=FakeResponse(status_code=401))).send("secret body")
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(previous)
+
+    logged = "\n".join(record.getMessage() for record in records)
+    assert "admin" not in logged
+    assert "hunter2" not in logged
+    assert "Basic" not in logged
 
 
 def test_message_text_states_the_day_month_and_outcome():

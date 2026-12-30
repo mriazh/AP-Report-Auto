@@ -237,6 +237,17 @@ def test_no_notify_uses_the_null_notifier(tmp_path):
     assert isinstance(cli._build_notifier(settings, enabled=False), NullNotifier)
 
     enabled = dataclasses.replace(
-        settings, notify=NotifySettings(enabled=True, base_url="https://x", device_id="d", group_jid="j", timeout_seconds=5, tls_verify=True, tls_ca_bundle="")
+        settings,
+        notify=NotifySettings(
+            enabled=True,
+            base_url="https://x",
+            device_id="d",
+            group_jid="j",
+            auth_username="u",
+            auth_password="p",
+            timeout_seconds=5,
+            tls_verify=True,
+            tls_ca_bundle="",
+        ),
     )
     assert isinstance(cli._build_notifier(enabled, enabled=True), GowaNotifier)
